@@ -1,5 +1,5 @@
 from django import forms
-from semillas.models import Semilla, Cliente, DetallePedido
+from semillas.models import Semilla, Cliente, DetallePedido, existe_acceso, crear_acceso
 
 class SemillaForm(forms.ModelForm):
     class Meta:
@@ -25,13 +25,16 @@ class SemillaForm(forms.ModelForm):
         return precio
 
 class ClienteForm(forms.ModelForm):
+    # contrasena del acceso del cliente (solo hace falta si el usuario aun no existe)
+    password = forms.CharField(widget=forms.PasswordInput, min_length=8, required=False, label='Contraseña')
+
     class Meta:
         model = Cliente
-        fields = '__all__'
+        fields = ['usuario', 'nombre', 'correo']
 
     def clean_usuario(self):
         usuario = self.cleaned_data['usuario']
-        if Cliente.objects.filter(usuario=usuario).first() is not None:
+        if Cliente.objects.filter(usuario=usuario).exclude(pk=self.instance.pk).first() is not None:
             raise forms.ValidationError('Ya existe un cliente con ese usuario.')
         return usuario
 
@@ -40,6 +43,18 @@ class ClienteForm(forms.ModelForm):
         if '@' not in correo:
             raise forms.ValidationError('Ingrese un correo valido.')
         return correo
+
+    def clean(self):
+        datos = super().clean()
+        usuario = datos.get('usuario')
+        if usuario and not existe_acceso(usuario) and not datos.get('password'):
+            self.add_error('password', 'Ingrese una contraseña para crear el acceso del cliente.')
+        return datos
+
+    def save(self, commit=True):
+        cliente = super().save(commit=commit)
+        crear_acceso(self.cleaned_data['usuario'], self.cleaned_data.get('password'))
+        return cliente
 
 class CompraForm(forms.ModelForm):
     class Meta:

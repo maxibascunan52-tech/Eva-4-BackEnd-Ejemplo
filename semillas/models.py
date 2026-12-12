@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 class Semilla(models.Model):
     imagen = models.ImageField(upload_to='imagenes/', verbose_name="Imagen", null=True, blank=True)
@@ -51,3 +52,14 @@ class DetallePedido(models.Model):
 
     def __str__(self):
         return self.semilla.nombre + ' x ' + str(self.cantidad) + ' g'
+
+
+def existe_acceso(usuario):
+    # True si ya existe un usuario de Django con ese nombre
+    return User.objects.filter(username=usuario).first() is not None
+
+
+def crear_acceso(usuario, password):
+    # crea el usuario de Django (contrasena encriptada) si todavia no existe
+    if password and not existe_acceso(usuario):
+        User.objects.create_user(username=usuario, password=password)

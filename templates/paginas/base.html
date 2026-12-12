@@ -74,6 +74,9 @@
     {% block portada %}{% endblock %}
 
     <main class="container py-5">
+        {% if aviso %}
+        <div class="alert alert-warning">{{ aviso }}</div>
+        {% endif %}
         {% block contenido %}{% endblock %}
     </main>
 

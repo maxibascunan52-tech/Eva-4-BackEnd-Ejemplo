@@ -15,7 +15,15 @@ def obtener_cliente(request):
 
 
 def es_gestor(request):
-    return request.user.username != '' and obtener_cliente(request) is None
+    return request.user.is_staff
+
+
+def aviso_solo_clientes(request):
+    # en vez de redirigir sin explicar, se muestra por que no puede entrar
+    aviso = ('Esta seccion es solo para clientes. El usuario "' + request.user.username +
+             '" no esta registrado como cliente. El administrador debe registrarlo en '
+             '"+ Registrar cliente" usando exactamente el mismo nombre de usuario.')
+    return render(request, 'paginas/inicio.html', {'aviso': aviso})
 
 
 def semillas(request):
@@ -74,7 +82,7 @@ def armar_carrito(request):
     for id_semilla, cantidad in carrito.items():
         semilla = Semilla.objects.filter(id=int(id_semilla)).first()
         if semilla is None:
-            continue  
+            continue
         subtotal = semilla.precio * cantidad
         total += subtotal
         lineas.append({'semilla': semilla, 'cantidad': cantidad, 'subtotal': subtotal})
@@ -84,7 +92,7 @@ def armar_carrito(request):
 @login_required
 def tienda(request):
     if obtener_cliente(request) is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     semillas = Semilla.objects.filter(cantidad__gt=0, precio__gt=0)
     return render(request, 'tienda/tienda.html', {'semillas': semillas})
 
@@ -92,7 +100,7 @@ def tienda(request):
 @login_required
 def agregar(request, id):
     if obtener_cliente(request) is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     semilla = Semilla.objects.get(id=id)
     formulario = CompraForm(request.POST or None)
     carrito = request.session.get('carrito', {})
@@ -119,7 +127,7 @@ def agregar(request, id):
 @login_required
 def carrito(request):
     if obtener_cliente(request) is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     lineas, total = armar_carrito(request)
     return render(request, 'tienda/carrito.html', {'lineas': lineas, 'total': total})
 
@@ -127,7 +135,7 @@ def carrito(request):
 @login_required
 def quitar(request, id):
     if obtener_cliente(request) is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     carrito = request.session.get('carrito', {})
     if str(id) in carrito:
         del carrito[str(id)]
@@ -139,11 +147,11 @@ def quitar(request, id):
 def confirmar(request):
     cliente = obtener_cliente(request)
     if cliente is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     lineas, total = armar_carrito(request)
     if not lineas or request.method != 'POST':
         return redirect('carrito')
-    
+    # validar que todavia haya stock suficiente y que tenga precio
     for linea in lineas:
         if linea['semilla'].precio < 1:
             error = linea['semilla'].nombre + ' no tiene precio asignado.'
@@ -151,25 +159,30 @@ def confirmar(request):
         if linea['cantidad'] > linea['semilla'].cantidad:
             error = 'No hay stock suficiente de ' + linea['semilla'].nombre
             return render(request, 'tienda/carrito.html', {'lineas': lineas, 'total': total, 'error': error})
-   
-        pedido = Pedido.objects.create(cliente=cliente, total=total)
-        for linea in lineas:
-            DetallePedido.objects.create(
-                pedido=pedido,
-                semilla=linea['semilla'],
-                cantidad=linea['cantidad'],
-                subtotal=linea['subtotal'],
-            )
+    # crear el pedido, registrar el detalle y descontar el stock
+    pedido = Pedido.objects.create(cliente=cliente, total=total)
+    for linea in lineas:
+        DetallePedido.objects.create(
+            pedido=pedido,
+            semilla=linea['semilla'],
+            cantidad=linea['cantidad'],
+            subtotal=linea['subtotal'],
+        )
+        linea['semilla'].cantidad = linea['semilla'].cantidad - linea['cantidad']
+        linea['semilla'].save()
+    request.session['carrito'] = {}
+    return redirect('pedidos')
 
 
 @login_required
 def pedidos(request):
     cliente = obtener_cliente(request)
     if cliente is None:
-        return redirect('inicio')
+        return aviso_solo_clientes(request)
     lista = []
     for pedido in Pedido.objects.filter(cliente=cliente).order_by('-id'):
         detalles = []
         for detalle in DetallePedido.objects.filter(pedido=pedido):
             detalles.append({'semilla': detalle.semilla, 'cantidad': detalle.cantidad, 'subtotal': detalle.subtotal})
         lista.append({'pedido': pedido, 'detalles': detalles})
+    return render(request, 'tienda/pedidos.html', {'pedidos': lista})

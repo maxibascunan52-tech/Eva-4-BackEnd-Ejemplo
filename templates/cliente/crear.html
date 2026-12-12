@@ -6,7 +6,7 @@
 <div class="mb-4">
     <a class="text-decoration-none" href="{% url 'semillas' %}">← Volver al catálogo</a>
     <h2 class="mt-2 mb-1">Registrar un cliente</h2>
-    <p class="text-muted mb-0">El usuario debe ser el mismo que se creó en el administrador de Django para que pueda iniciar sesión.</p>
+    <p class="text-muted mb-0">Al guardar se crea también el acceso (usuario y contraseña) con el que el cliente inicia sesión.</p>
 </div>
 
 <div class="panel">
@@ -29,6 +29,13 @@
             <label for="id_usuario" class="form-label">{{ formulario.usuario.label }}</label>
             {{ formulario.usuario }}
             <div class="text-danger small">{{ formulario.usuario.errors }}</div>
+        </div>
+
+        <div class="campo mb-3 {% if formulario.password.errors %}con-error{% endif %}">
+            <label for="id_password" class="form-label">{{ formulario.password.label }}</label>
+            {{ formulario.password }}
+            <div class="form-text">Mínimo 8 caracteres. Con esta contraseña el cliente iniciará sesión.</div>
+            <div class="text-danger small">{{ formulario.password.errors }}</div>
         </div>
 
         <hr>

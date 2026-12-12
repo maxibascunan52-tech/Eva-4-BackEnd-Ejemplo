@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from semillas.models import Semilla, Cliente, Pedido, DetallePedido
+from semillas.models import Semilla, Cliente, Pedido, DetallePedido, existe_acceso, crear_acceso
 
 
 class SemillaSerializer(serializers.ModelSerializer):
@@ -30,9 +30,12 @@ class SemillaSerializer(serializers.ModelSerializer):
 
 
 class ClienteSerializer(serializers.ModelSerializer):
+    # contrasena del acceso del cliente: solo se recibe, nunca se devuelve
+    password = serializers.CharField(write_only=True, required=False, min_length=8)
+
     class Meta:
         model = Cliente
-        fields = '__all__'
+        fields = ['id', 'usuario', 'nombre', 'correo', 'password']
 
     def validate_usuario(self, usuario):
         if Cliente.objects.filter(usuario=usuario).first() is not None:
@@ -43,6 +46,16 @@ class ClienteSerializer(serializers.ModelSerializer):
         if '@' not in correo:
             raise serializers.ValidationError('Ingrese un correo valido.')
         return correo
+
+    def validate(self, datos):
+        if not existe_acceso(datos['usuario']) and not datos.get('password'):
+            raise serializers.ValidationError({'password': 'Ingrese una contraseña para crear el acceso del cliente.'})
+        return datos
+
+    def create(self, validated_data):
+        password = validated_data.pop('password', None)
+        crear_acceso(validated_data['usuario'], password)
+        return Cliente.objects.create(**validated_data)
 
 
 class DetallePedidoSerializer(serializers.ModelSerializer):

@@ -1,0 +1,9 @@
+$kind: collection
+auth:
+  - id: 3b4eae66-22cd-41ff-b407-b4f14abf790a
+    type: apikey
+    name: API Key
+    credentials:
+      key: Authorization
+      value: Token {{token_admin}}
+order: 1000
